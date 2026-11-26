@@ -114,10 +114,17 @@ No guaranteed predictions • No real-money betting • No casino connection
 </main>
 
 <script>
-let historyData = [];
+let historyData = JSON.parse(
+ localStorage.getItem("aviatorHistory") || "[]"
+);
 let practice = {wins:0, losses:0, net:0, simulations:0};
 
-function updateClock(){
+function saveHistory(){
+ localStorage.setItem(
+  "aviatorHistory",
+  JSON.stringify(historyData)
+ );
+}
  document.getElementById("clock").textContent =
  new Date().toLocaleTimeString();
 }
@@ -127,7 +134,7 @@ updateClock();
 function addRound(){
  const field=document.getElementById("multiplier");
  const value=Number(field.value);
-
+saveHistory();
  if(!field.value || !Number.isFinite(value) || value<1){
   alert("Enter a valid multiplier of 1.00 or higher.");
   return;
@@ -137,7 +144,7 @@ function addRound(){
   multiplier:Number(value.toFixed(2)),
   time:new Date().toLocaleString()
  });
-
+saveHistory();
  field.value="";
  render();
 }
@@ -160,7 +167,9 @@ function render(){
  if(!total){
   body.innerHTML='<tr><td colspan="3">No rounds recorded yet.</td></tr>';
  }else{
-  historyData.slice().reverse().forEach((item,index)=>{
+  historyData=[];
+saveHistory();
+render();
    const row=document.createElement("tr");
    const number=total-index;
    const category=item.multiplier<2?"Below 2x":"2x or above";
