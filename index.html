@@ -1,0 +1,275 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090909">
+<title>Aviator Analyzer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090909;color:#fff;font-family:Arial,sans-serif}
+header{background:#151515;padding:20px;border-bottom:2px solid #e32636}
+header h1{margin:0;color:#ff303f;font-size:25px}
+header p{color:#aaa;margin:7px 0 0;font-size:12px}
+.container{max-width:950px;margin:auto;padding:16px}
+.card{background:#171717;border:1px solid #303030;border-radius:12px;padding:17px;margin-bottom:15px}
+h2{font-size:17px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.stat{background:#222;padding:15px;border-radius:9px}
+.stat small{color:#aaa}
+.stat strong{display:block;font-size:24px;margin-top:8px;color:#ff4050}
+input{width:100%;padding:13px;background:#101010;border:1px solid #444;border-radius:7px;color:white;font-size:16px;margin:8px 0 12px}
+button{background:#e32636;color:white;border:0;padding:13px 17px;border-radius:7px;font-weight:bold;cursor:pointer}
+button:active{opacity:.8}
+button.secondary{background:#333}
+button.danger{background:#7c1d28}
+.signal{padding:16px;border-radius:9px;background:#292020;border-left:4px solid #e32636}
+.signal strong{color:#ff5360;font-size:19px}
+.muted{color:#999;font-size:12px;line-height:1.5}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:11px 7px;text-align:left;border-bottom:1px solid #333}
+th{color:#aaa}
+.good{color:#39cf86}
+.bad{color:#ff5360}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+#history{overflow-x:auto}
+footer{text-align:center;color:#777;font-size:12px;padding:20px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h1>✈ AVIATOR ANALYZER</h1>
+<p>STATISTICS • ROUND HISTORY • CONSERVATIVE ANALYSIS</p>
+</header>
+
+<main class="container">
+<div class="card">
+<h2>Dashboard</h2>
+<div class="muted">Local time: <span id="clock">--:--:--</span></div>
+<div class="grid" style="margin-top:15px">
+<div class="stat"><small>Total rounds</small><strong id="total">0</strong></div>
+<div class="stat"><small>Average multiplier</small><strong id="average">—</strong></div>
+<div class="stat"><small>Above 2x</small><strong id="above">—</strong></div>
+<div class="stat"><small>Below 2x</small><strong id="below">—</strong></div>
+</div>
+</div>
+
+<div class="card">
+<h2>Record a round</h2>
+<label class="muted" for="multiplier">Enter the multiplier you actually observed</label>
+<input id="multiplier" type="number" min="1" step="0.01" placeholder="Example: 2.45">
+<button onclick="addRound()">+ Add round</button>
+<p class="muted">Enter real observed results manually. This website does not connect to Aviator or fetch live results.</p>
+</div>
+
+<div class="card">
+<h2>Conservative analysis</h2>
+<div class="signal">
+<strong id="signal">INSUFFICIENT DATA</strong>
+<p id="analysis" class="muted">Record at least 10 rounds to calculate basic historical statistics.</p>
+</div>
+<p class="muted">This describes the recorded sample only. It does not forecast the next round or provide a reliable betting edge.</p>
+</div>
+
+<div class="card">
+<h2>Recent round history</h2>
+<div id="history">
+<table>
+<thead><tr><th>#</th><th>Multiplier</th><th>Category</th></tr></thead>
+<tbody id="rounds">
+<tr><td colspan="3" class="muted">No rounds recorded yet.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="actions" style="margin-top:14px">
+<button class="secondary" onclick="exportData()">Export CSV</button>
+<button class="danger" onclick="clearHistory()">Clear history</button>
+</div>
+</div>
+
+<div class="card">
+<h2>Virtual practice simulator</h2>
+<p class="muted">Test a hypothetical strategy against your most recently recorded round. No real money is involved.</p>
+<label class="muted">Virtual stake (KSh)</label>
+<input id="stake" type="number" min="1" value="100">
+<label class="muted">Hypothetical cash-out target</label>
+<input id="target" type="number" min="1.01" step="0.01" value="2">
+<button onclick="simulate()">Simulate latest round</button>
+<div class="grid" style="margin-top:15px">
+<div class="stat"><small>Practice wins</small><strong id="wins">0</strong></div>
+<div class="stat"><small>Practice losses</small><strong id="losses">0</strong></div>
+<div class="stat"><small>Virtual net</small><strong id="net">KSh 0</strong></div>
+<div class="stat"><small>Simulations</small><strong id="simulations">0</strong></div>
+</div>
+<p id="simulationMessage" class="muted">Record a round before starting a simulation.</p>
+<button class="secondary" onclick="resetPractice()">Reset practice</button>
+</div>
+
+<footer>
+Aviator Analyzer v1.0 • Independent statistical tool<br>
+No guaranteed predictions • No real-money betting • No casino connection
+</footer>
+</main>
+
+<script>
+let historyData = [];
+let practice = {wins:0, losses:0, net:0, simulations:0};
+
+function updateClock(){
+ document.getElementById("clock").textContent =
+ new Date().toLocaleTimeString();
+}
+setInterval(updateClock,1000);
+updateClock();
+
+function addRound(){
+ const field=document.getElementById("multiplier");
+ const value=Number(field.value);
+
+ if(!field.value || !Number.isFinite(value) || value<1){
+  alert("Enter a valid multiplier of 1.00 or higher.");
+  return;
+ }
+
+ historyData.push({
+  multiplier:Number(value.toFixed(2)),
+  time:new Date().toLocaleString()
+ });
+
+ field.value="";
+ render();
+}
+
+function render(){
+ const total=historyData.length;
+ const values=historyData.map(x=>x.multiplier);
+ const average=total ? values.reduce((a,b)=>a+b,0)/total : 0;
+ const above=values.filter(x=>x>=2).length;
+ const below=total-above;
+
+ document.getElementById("total").textContent=total;
+ document.getElementById("average").textContent=total?average.toFixed(2)+"x":"—";
+ document.getElementById("above").textContent=total?above:"—";
+ document.getElementById("below").textContent=total?below:"—";
+
+ const body=document.getElementById("rounds");
+ body.innerHTML="";
+
+ if(!total){
+  body.innerHTML='<tr><td colspan="3">No rounds recorded yet.</td></tr>';
+ }else{
+  historyData.slice().reverse().forEach((item,index)=>{
+   const row=document.createElement("tr");
+   const number=total-index;
+   const category=item.multiplier<2?"Below 2x":"2x or above";
+   row.innerHTML="<td>"+number+"</td><td>"+item.multiplier.toFixed(2)+"x</td><td>"+category+"</td>";
+   body.appendChild(row);
+  });
+ }
+
+ updateAnalysis(values);
+}
+
+function updateAnalysis(values){
+ const signal=document.getElementById("signal");
+ const analysis=document.getElementById("analysis");
+
+ if(values.length<10){
+  signal.textContent="INSUFFICIENT DATA";
+  analysis.textContent="Record "+(10-values.length)+" more rounds for a basic sample analysis. No betting recommendation.";
+  return;
+ }
+
+ const recent=values.slice(-10);
+ const low=recent.filter(x=>x<2).length;
+ const high=recent.filter(x=>x>=2).length;
+ const mean=recent.reduce((a,b)=>a+b,0)/10;
+
+ signal.textContent="OBSERVATION ONLY";
+ analysis.textContent=
+ "In the latest 10 recorded rounds, "+low+
+ " were below 2x and "+high+
+ " were 2x or above. Their average was "+
+ mean.toFixed(2)+"x. No entry recommendation: the next round remains unpredictable.";
+}
+
+function simulate(){
+ if(!historyData.length){
+  alert("Record at least one round first.");
+  return;
+ }
+
+ const stake=Number(document.getElementById("stake").value);
+ const target=Number(document.getElementById("target").value);
+
+ if(!Number.isFinite(stake)||stake<=0||
+    !Number.isFinite(target)||target<=1){
+  alert("Enter a valid stake and target above 1.00x.");
+  return;
+ }
+
+ const result=historyData[historyData.length-1].multiplier;
+ practice.simulations++;
+
+ if(result>=target){
+  practice.wins++;
+  practice.net+=stake*(target-1);
+  document.getElementById("simulationMessage").textContent=
+   "Hypothetical win: "+result.toFixed(2)+"x reached the "+target.toFixed(2)+"x target.";
+ }else{
+  practice.losses++;
+  practice.net-=stake;
+  document.getElementById("simulationMessage").textContent=
+   "Hypothetical loss: "+result.toFixed(2)+"x did not reach the "+target.toFixed(2)+"x target.";
+ }
+
+ updatePractice();
+}
+
+function updatePractice(){
+ document.getElementById("wins").textContent=practice.wins;
+ document.getElementById("losses").textContent=practice.losses;
+ document.getElementById("net").textContent=
+  "KSh "+practice.net.toFixed(2);
+ document.getElementById("simulations").textContent=practice.simulations;
+}
+
+function resetPractice(){
+ practice={wins:0,losses:0,net:0,simulations:0};
+ updatePractice();
+ document.getElementById("simulationMessage").textContent=
+  "Practice statistics have been reset.";
+}
+
+function clearHistory(){
+ if(!confirm("Delete all recorded rounds?"))return;
+ historyData=[];
+ render();
+}
+
+function exportData(){
+ if(!historyData.length){
+  alert("There are no rounds to export.");
+  return;
+ }
+
+ const rows=["Number,Multiplier,Recorded time"];
+ historyData.forEach((item,index)=>{
+  rows.push((index+1)+","+item.multiplier+","+JSON.stringify(item.time));
+ });
+
+ const blob=new Blob([rows.join("\n")],{type:"text/csv"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download="aviator-round-history.csv";
+ link.click();
+ URL.revokeObjectURL(url);
+}
+
+render();
+</script>
+</body>
+</html>
